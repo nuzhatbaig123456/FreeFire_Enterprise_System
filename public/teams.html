@@ -1,0 +1,272 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Team Management</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 30px;
+            background: #10131c;
+            color: white;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: auto;
+        }
+
+        h1 {
+            color: #ff7a00;
+        }
+
+        .panel {
+            background: #1b2232;
+            padding: 25px;
+            border-radius: 12px;
+            margin-top: 25px;
+            border: 1px solid #30394d;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            margin: 9px 0 17px;
+            border: 1px solid #39445a;
+            border-radius: 6px;
+            background: #101827;
+            color: white;
+        }
+
+        label {
+            color: #d6d9e0;
+        }
+
+        button {
+            background: #ff7a00;
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background: #e56800;
+        }
+
+        .back {
+            background: #39445a;
+            margin-bottom: 15px;
+        }
+
+        .team {
+            background: #252e40;
+            padding: 18px;
+            margin-top: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #ff7a00;
+        }
+
+        .team p {
+            color: #c5ccda;
+            line-height: 1.6;
+        }
+
+        #message {
+            margin-top: 15px;
+            color: #39d98a;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <button class="back" onclick="location.href='dashboard.html'">
+        Back to Dashboard
+    </button>
+
+    <h1>Team Management</h1>
+    <p>Manage registered gaming teams.</p>
+
+    <div class="panel" id="addPanel">
+        <h2>Register New Team</h2>
+
+        <form id="teamForm">
+
+            <label>Select Tournament</label>
+            <select id="tournament_id" required>
+                <option value="">Loading tournaments...</option>
+            </select>
+
+            <label>Team Name</label>
+            <input type="text" id="team_name" required>
+
+            <label>Captain Name</label>
+            <input type="text" id="captain_name" required>
+
+            <label>Contact Email</label>
+            <input type="email" id="contact_email">
+
+            <button type="submit">Register Team</button>
+
+        </form>
+
+        <p id="message"></p>
+    </div>
+
+    <div class="panel">
+        <h2>Registered Teams</h2>
+        <div id="teamList">Loading teams...</div>
+    </div>
+
+</div>
+
+<script>
+
+let currentUser = null;
+
+async function initializePage() {
+    try {
+        const response = await fetch("/api/auth/me");
+
+        if (!response.ok) {
+            location.href = "login.html";
+            return;
+        }
+
+        const data = await response.json();
+        currentUser = data.user;
+
+        // Only Super Admin and Branch Admin can register teams
+        if (!["super_admin", "branch_admin"].includes(currentUser.role)) {
+            document.getElementById("addPanel").style.display = "none";
+        }
+
+        loadTournaments();
+        loadTeams();
+
+    } catch (error) {
+        document.getElementById("teamList").innerText =
+            "Unable to connect to server.";
+    }
+}
+
+async function loadTournaments() {
+    try {
+        const response = await fetch("/api/tournaments");
+        const data = await response.json();
+
+        const select = document.getElementById("tournament_id");
+        select.innerHTML = '<option value="">Select Tournament</option>';
+
+        if (data.success) {
+            data.tournaments.forEach(t => {
+                const option = document.createElement("option");
+                option.value = t.tournament_id;
+                option.textContent = t.tournament_name;
+                select.appendChild(option);
+            });
+        }
+    } catch (error) {
+        console.error(error);
+    }
+}
+
+async function loadTeams() {
+    try {
+        const response = await fetch("/api/teams");
+        const data = await response.json();
+
+        const list = document.getElementById("teamList");
+        list.innerHTML = "";
+
+        if (!response.ok || !data.success) {
+            list.textContent = data.message || "Failed to load teams.";
+            return;
+        }
+
+        if (data.teams.length === 0) {
+            list.textContent = "No registered teams found.";
+            return;
+        }
+
+        data.teams.forEach(t => {
+            const card = document.createElement("div");
+            card.className = "team";
+
+            const heading = document.createElement("h3");
+            heading.textContent = t.team_name;
+
+            const details = document.createElement("p");
+            details.textContent =
+                "Captain: " + t.captain_name +
+                " | Tournament: " + t.tournament_name +
+                " | Email: " + (t.contact_email || "Not provided") +
+                " | Status: " + t.status;
+
+            card.appendChild(heading);
+            card.appendChild(details);
+            list.appendChild(card);
+        });
+
+    } catch (error) {
+        document.getElementById("teamList").textContent =
+            "Unable to connect to server.";
+    }
+}
+
+document.getElementById("teamForm").addEventListener("submit",
+    async function(event) {
+        event.preventDefault();
+
+        const team = {
+            tournament_id: document.getElementById("tournament_id").value,
+            team_name: document.getElementById("team_name").value,
+            captain_name: document.getElementById("captain_name").value,
+            contact_email: document.getElementById("contact_email").value
+        };
+
+        try {
+            const response = await fetch("/api/teams", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(team)
+            });
+
+            const data = await response.json();
+
+            document.getElementById("message").textContent =
+                data.message || "Request completed.";
+
+            if (response.ok && data.success) {
+                document.getElementById("teamForm").reset();
+                loadTeams();
+            }
+
+        } catch (error) {
+            document.getElementById("message").textContent =
+                "Unable to connect to server.";
+        }
+    }
+);
+
+initializePage();
+
+</script>
+
+</body>
+</html>

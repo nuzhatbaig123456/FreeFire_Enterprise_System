@@ -1,0 +1,326 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Match Management</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 30px;
+            background: #10131c;
+            color: white;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: auto;
+        }
+
+        h1 {
+            color: #ff7a00;
+        }
+
+        .panel {
+            background: #1b2232;
+            padding: 25px;
+            border-radius: 12px;
+            margin-top: 25px;
+            border: 1px solid #30394d;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            margin: 9px 0 17px;
+            border: 1px solid #39445a;
+            border-radius: 6px;
+            background: #101827;
+            color: white;
+        }
+
+        label {
+            color: #d6d9e0;
+        }
+
+        button {
+            background: #ff7a00;
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background: #e56800;
+        }
+
+        .back {
+            background: #39445a;
+            margin-bottom: 15px;
+        }
+
+        .match {
+            background: #252e40;
+            padding: 18px;
+            margin-top: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #ff7a00;
+        }
+
+        .match p {
+            color: #c5ccda;
+            line-height: 1.6;
+        }
+
+        #message {
+            margin-top: 15px;
+            color: #39d98a;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <button class="back" onclick="location.href='dashboard.html'">
+        Back to Dashboard
+    </button>
+
+    <h1>Match Management</h1>
+    <p>Schedule and manage tournament matches.</p>
+
+    <div class="panel" id="addPanel">
+        <h2>Schedule New Match</h2>
+
+        <form id="matchForm">
+
+            <label>Select Tournament</label>
+            <select id="tournament_id" required>
+                <option value="">Loading tournaments...</option>
+            </select>
+
+            <label>Team 1</label>
+            <select id="team1_id" required>
+                <option value="">Select Team 1</option>
+            </select>
+
+            <label>Team 2</label>
+            <select id="team2_id" required>
+                <option value="">Select Team 2</option>
+            </select>
+
+            <label>Match Date and Time</label>
+            <input type="datetime-local" id="match_date" required>
+
+            <button type="submit">Schedule Match</button>
+
+        </form>
+
+        <p id="message"></p>
+    </div>
+
+    <div class="panel">
+        <h2>Scheduled Matches</h2>
+        <div id="matchList">Loading matches...</div>
+    </div>
+
+</div>
+
+<script>
+
+let currentUser = null;
+let allTeams = [];
+
+async function initializePage() {
+    try {
+        const response = await fetch("/api/auth/me");
+
+        if (!response.ok) {
+            location.href = "login.html";
+            return;
+        }
+
+        const data = await response.json();
+        currentUser = data.user;
+
+        if (!["super_admin", "branch_admin"].includes(currentUser.role)) {
+            document.getElementById("addPanel").style.display = "none";
+        }
+
+        await loadTournaments();
+        await loadTeams();
+        await loadMatches();
+
+    } catch (error) {
+        document.getElementById("matchList").textContent =
+            "Unable to connect to server.";
+    }
+}
+
+async function loadTournaments() {
+    const response = await fetch("/api/tournaments");
+    const data = await response.json();
+
+    const select = document.getElementById("tournament_id");
+    select.innerHTML = '<option value="">Select Tournament</option>';
+
+    if (data.success) {
+        data.tournaments.forEach(t => {
+            const option = document.createElement("option");
+            option.value = t.tournament_id;
+            option.textContent = t.tournament_name;
+            select.appendChild(option);
+        });
+    }
+}
+
+async function loadTeams() {
+    const response = await fetch("/api/teams");
+    const data = await response.json();
+
+    if (!data.success) return;
+
+    allTeams = data.teams;
+    updateTeamOptions();
+}
+
+function updateTeamOptions() {
+    const tournamentId = document.getElementById("tournament_id").value;
+
+    const team1 = document.getElementById("team1_id");
+    const team2 = document.getElementById("team2_id");
+
+    team1.innerHTML = '<option value="">Select Team 1</option>';
+    team2.innerHTML = '<option value="">Select Team 2</option>';
+
+    const filteredTeams = allTeams.filter(
+        t => String(t.tournament_id) === String(tournamentId)
+    );
+
+    filteredTeams.forEach(t => {
+        const option1 = document.createElement("option");
+        option1.value = t.team_id;
+        option1.textContent = t.team_name;
+        team1.appendChild(option1);
+
+        const option2 = document.createElement("option");
+        option2.value = t.team_id;
+        option2.textContent = t.team_name;
+        team2.appendChild(option2);
+    });
+}
+
+document.getElementById("tournament_id").addEventListener(
+    "change",
+    updateTeamOptions
+);
+
+async function loadMatches() {
+    try {
+        const response = await fetch("/api/matches");
+        const data = await response.json();
+
+        const list = document.getElementById("matchList");
+        list.innerHTML = "";
+
+        if (!response.ok || !data.success) {
+            list.textContent = data.message || "Failed to load matches.";
+            return;
+        }
+
+        if (data.matches.length === 0) {
+            list.textContent = "No matches scheduled yet.";
+            return;
+        }
+
+        data.matches.forEach(m => {
+            const card = document.createElement("div");
+            card.className = "match";
+
+            const heading = document.createElement("h3");
+            heading.textContent =
+                m.team1_name + " VS " + m.team2_name;
+
+            const details = document.createElement("p");
+            details.textContent =
+                "Tournament: " + m.tournament_name +
+                " | Date: " + new Date(m.match_date).toLocaleString() +
+                " | Score: " + m.team1_score + " - " + m.team2_score +
+                " | Status: " + m.status;
+
+            card.appendChild(heading);
+            card.appendChild(details);
+            list.appendChild(card);
+        });
+
+    } catch (error) {
+        document.getElementById("matchList").textContent =
+            "Unable to load matches.";
+    }
+}
+
+document.getElementById("matchForm").addEventListener(
+    "submit",
+    async function(event) {
+        event.preventDefault();
+
+        if (
+            document.getElementById("team1_id").value ===
+            document.getElementById("team2_id").value
+        ) {
+            document.getElementById("message").textContent =
+                "Please select two different teams.";
+            return;
+        }
+
+        const match = {
+            tournament_id: document.getElementById("tournament_id").value,
+            team1_id: document.getElementById("team1_id").value,
+            team2_id: document.getElementById("team2_id").value,
+            match_date: document.getElementById("match_date").value
+        };
+
+        try {
+            const response = await fetch("/api/matches", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(match)
+            });
+
+            const data = await response.json();
+
+            document.getElementById("message").textContent =
+                data.message || "Request completed.";
+
+            if (response.ok && data.success) {
+                document.getElementById("matchForm").reset();
+                updateTeamOptions();
+                loadMatches();
+            }
+
+        } catch (error) {
+            document.getElementById("message").textContent =
+                "Unable to connect to server.";
+        }
+    }
+);
+
+initializePage();
+
+</script>
+
+</body>
+</html>

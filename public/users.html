@@ -1,0 +1,262 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Management | Free Fire Enterprise</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #10141d;
+            color: white;
+            padding: 30px;
+        }
+
+        .container {
+            max-width: 850px;
+            margin: auto;
+        }
+
+        h1 {
+            color: #ff8c00;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #aaa;
+            margin-bottom: 25px;
+        }
+
+        .card {
+            background: #1b2230;
+            padding: 25px;
+            border-radius: 12px;
+            border: 1px solid #30394a;
+            margin-bottom: 25px;
+        }
+
+        h2 {
+            margin-bottom: 20px;
+            font-size: 20px;
+        }
+
+        label {
+            display: block;
+            margin: 15px 0 8px;
+            color: #ddd;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #3b4659;
+            border-radius: 6px;
+            background: #101722;
+            color: white;
+        }
+
+        button {
+            margin-top: 20px;
+            padding: 12px 22px;
+            background: #ff8c00;
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .message {
+            margin-top: 15px;
+            font-weight: bold;
+        }
+
+        .back {
+            display: inline-block;
+            margin-bottom: 25px;
+            color: #ff9d22;
+            text-decoration: none;
+        }
+
+        .branch-info {
+            color: #35d07f;
+            margin: 12px 0;
+        }
+    </style>
+</head>
+
+<body>
+<div class="container">
+
+    <a class="back" href="dashboard.html">← Back to Dashboard</a>
+
+    <h1>User Management</h1>
+    <p class="subtitle">Create and manage system accounts.</p>
+
+    <div class="card" id="adminCard" style="display:none;">
+        <h2>Create Branch Admin</h2>
+
+        <form id="adminForm">
+            <label>Full Name</label>
+            <input id="admin_name" required>
+
+            <label>Email</label>
+            <input type="email" id="admin_email" required>
+
+            <label>Password</label>
+            <input type="password" id="admin_password" minlength="8" required>
+
+            <label>Branch ID</label>
+            <input type="number" id="admin_branch" required>
+
+            <button type="submit">Create Branch Admin</button>
+            <p class="message" id="adminMessage"></p>
+        </form>
+    </div>
+
+    <div class="card" id="normalCard" style="display:none;">
+        <h2>Create Normal User</h2>
+
+        <p class="branch-info" id="branchInfo"></p>
+
+        <form id="normalForm">
+            <label>Full Name</label>
+            <input id="user_name" required>
+
+            <label>Email</label>
+            <input type="email" id="user_email" required>
+
+            <label>Password</label>
+            <input type="password" id="user_password" minlength="8" required>
+
+            <button type="submit">Create Normal User</button>
+            <p class="message" id="userMessage"></p>
+        </form>
+    </div>
+
+</div>
+
+<script>
+    let currentUser = null;
+
+    async function loadUser() {
+        try {
+            const response = await fetch("/api/auth/me", {
+                credentials: "include"
+            });
+
+            const data = await response.json();
+
+            if (!response.ok || !data.user) {
+                window.location.href = "/login.html";
+                return;
+            }
+
+            currentUser = data.user;
+
+            if (currentUser.role === "super_admin") {
+                document.getElementById("adminCard").style.display = "block";
+                document.getElementById("normalCard").style.display = "block";
+                document.getElementById("branchInfo").textContent =
+                    "Super Admin: Select branch through Branch ID in the admin form.";
+            } 
+            else if (currentUser.role === "branch_admin") {
+                document.getElementById("normalCard").style.display = "block";
+                document.getElementById("branchInfo").textContent =
+                    "Your Branch ID: " + currentUser.branch_id;
+            } 
+            else {
+                document.querySelector(".container").innerHTML =
+                    "<h1>Access Denied</h1><p>You cannot create accounts.</p>";
+            }
+
+        } catch (error) {
+            alert("Unable to load user information. Please login again.");
+        }
+    }
+
+    document.getElementById("normalForm").addEventListener("submit", async function(event) {
+        event.preventDefault();
+
+        const message = document.getElementById("userMessage");
+        message.textContent = "Creating account...";
+
+        try {
+            const response = await fetch("/api/users/normal-user", {
+                method: "POST",
+                credentials: "include",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    full_name: document.getElementById("user_name").value.trim(),
+                    email: document.getElementById("user_email").value.trim(),
+                    password: document.getElementById("user_password").value,
+                    branch_id: currentUser.branch_id
+                })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || "Account creation failed");
+            }
+
+            message.textContent = data.message;
+            message.style.color = "#35d07f";
+            document.getElementById("normalForm").reset();
+
+        } catch (error) {
+            message.textContent = error.message;
+            message.style.color = "#ff5555";
+        }
+    });
+
+    document.getElementById("adminForm").addEventListener("submit", async function(event) {
+        event.preventDefault();
+
+        const message = document.getElementById("adminMessage");
+
+        try {
+            const response = await fetch("/api/users/branch-admin", {
+                method: "POST",
+                credentials: "include",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify({
+                    full_name: document.getElementById("admin_name").value.trim(),
+                    email: document.getElementById("admin_email").value.trim(),
+                    password: document.getElementById("admin_password").value,
+                    branch_id: document.getElementById("admin_branch").value
+                })
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || "Account creation failed");
+            }
+
+            message.textContent = data.message;
+            message.style.color = "#35d07f";
+            document.getElementById("adminForm").reset();
+
+        } catch (error) {
+            message.textContent = error.message;
+            message.style.color = "#ff5555";
+        }
+    });
+
+    loadUser();
+</script>
+</body>
+</html>

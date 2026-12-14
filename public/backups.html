@@ -1,0 +1,165 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Backup & Restore</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;padding:30px;background:#101522;color:#fff;font-family:Arial,sans-serif}
+.container{max-width:1100px;margin:auto}
+h1{color:#ff8c32}
+p{color:#aab3c5}
+button{padding:11px 18px;border:0;border-radius:6px;background:#ff8c32;color:#111;font-weight:bold;cursor:pointer}
+button:hover{background:#ffad60}
+.restore{background:#269b65;color:white}
+table{width:100%;border-collapse:collapse;margin-top:25px;background:#192235}
+th,td{padding:14px;text-align:left;border-bottom:1px solid #303b50}
+th{color:#ff9b48}
+.status{color:#45d48b}
+.message{margin-top:15px;color:#45d48b}
+.back{display:inline-block;margin-bottom:20px;color:#ff9b48;text-decoration:none}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<a class="back" href="dashboard.html">← Back to Dashboard</a>
+
+<h1>Backup & Restore</h1>
+<p>Create manual backups, view backup history and restore previous data.</p>
+
+<button onclick="createBackup()">Create Backup Now</button>
+
+<p id="message" class="message"></p>
+
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Backup File</th>
+<th>Type</th>
+<th>Created By</th>
+<th>Date & Time</th>
+<th>Status</th>
+<th>Action</th>
+</tr>
+</thead>
+<tbody id="backupTable">
+<tr><td colspan="7">Loading backups...</td></tr>
+</tbody>
+</table>
+
+</div>
+
+<script>
+async function loadBackups(){
+    const table = document.getElementById("backupTable");
+
+    try{
+        const response = await fetch("/api/backups", {
+            credentials:"include"
+        });
+
+        const data = await response.json();
+
+        if(!response.ok){
+            table.innerHTML = `<tr><td colspan="7">${data.message || "Failed to load backups"}</td></tr>`;
+            return;
+        }
+
+        if(!data.backups.length){
+            table.innerHTML = `<tr><td colspan="7">No backups available</td></tr>`;
+            return;
+        }
+
+        table.innerHTML = "";
+
+        data.backups.forEach(backup => {
+            const row = document.createElement("tr");
+
+            const values = [
+                backup.backup_id,
+                backup.backup_file,
+                backup.backup_type,
+                backup.full_name || "System",
+                new Date(backup.created_at).toLocaleString(),
+                backup.status
+            ];
+
+            values.forEach(value => {
+                const cell = document.createElement("td");
+                cell.textContent = value;
+                row.appendChild(cell);
+            });
+
+            const actionCell = document.createElement("td");
+            const button = document.createElement("button");
+
+            button.textContent = "Restore";
+            button.className = "restore";
+            button.onclick = () => restoreBackup(backup.backup_id);
+
+            actionCell.appendChild(button);
+            row.appendChild(actionCell);
+            table.appendChild(row);
+        });
+
+    }catch(error){
+        table.innerHTML = `<tr><td colspan="7">Server connection failed</td></tr>`;
+    }
+}
+
+async function createBackup(){
+    const message = document.getElementById("message");
+    message.textContent = "Creating backup...";
+
+    try{
+        const response = await fetch("/api/backups/create", {
+            method:"POST",
+            credentials:"include"
+        });
+
+        const data = await response.json();
+        message.textContent = data.message;
+
+        if(response.ok) loadBackups();
+
+    }catch(error){
+        message.textContent = "Backup creation failed";
+    }
+}
+
+async function restoreBackup(id){
+    if(!confirm("Restore this backup? Current database data will be replaced.")){
+        return;
+    }
+
+    const message = document.getElementById("message");
+    message.textContent = "Restoring backup...";
+
+    try{
+        const response = await fetch("/api/backups/restore", {
+            method:"POST",
+            credentials:"include",
+            headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({backup_id:id})
+        });
+
+        const data = await response.json();
+        message.textContent = data.message;
+
+        if(response.ok) loadBackups();
+
+    }catch(error){
+        message.textContent = "Restore failed";
+    }
+}
+
+loadBackups();
+</script>
+</body>
+</html>

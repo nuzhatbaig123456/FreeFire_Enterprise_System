@@ -1,0 +1,244 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Free Fire Enterprise Dashboard</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #10131c;
+            color: white;
+            min-height: 100vh;
+        }
+
+        header {
+            background: #191f2d;
+            padding: 22px 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid #ff7a00;
+        }
+
+        header h2 {
+            color: #ff7a00;
+        }
+
+        #userInfo {
+            margin-top: 8px;
+            color: #bfc5d2;
+            font-size: 14px;
+        }
+
+        button {
+            background: #ff7a00;
+            color: white;
+            border: none;
+            padding: 11px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background: #e56800;
+        }
+
+        .container {
+            padding: 40px 5%;
+        }
+
+        .container h1 {
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            color: #aab2c3;
+            margin-bottom: 30px;
+        }
+
+        .cards {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+            gap: 22px;
+        }
+
+        .card {
+            background: #1b2232;
+            padding: 28px;
+            border-radius: 12px;
+            border: 1px solid #30394d;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .card:hover {
+            transform: translateY(-5px);
+            border-color: #ff7a00;
+        }
+
+        .card h3 {
+            color: #ff8c24;
+            margin-bottom: 12px;
+        }
+
+        .card p {
+            color: #bfc5d2;
+            line-height: 1.5;
+        }
+
+        @media (max-width: 600px) {
+            header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 15px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<header>
+    <div>
+        <h2>FREE FIRE ENTERPRISE</h2>
+        <p id="userInfo">Loading user...</p>
+    </div>
+
+    <button onclick="logout()">Logout</button>
+</header>
+
+<div class="container">
+
+    <h1>Dashboard</h1>
+    <p class="subtitle">Welcome to your Enterprise Management System.</p>
+
+    <div class="cards">
+
+        <div class="card" id="branchCard"
+             onclick="location.href='branches.html'"
+             style="display:none;">
+            <h3>Branch Management</h3>
+            <p>Manage and monitor all gaming branches.</p>
+        </div>
+
+        <div class="card" id="userCard"
+             onclick="location.href='users.html'"
+             style="display:none;">
+            <h3>User Management</h3>
+            <p>Manage administrators and registered users.</p>
+        </div>
+
+        <div class="card"
+             onclick="location.href='tournaments.html'">
+            <h3>Tournaments</h3>
+            <p>Manage gaming tournaments.</p>
+        </div>
+
+        <div class="card"
+             onclick="location.href='teams.html'">
+            <h3>Team Management</h3>
+            <p>Manage registered gaming teams.</p>
+        </div>
+
+        <div class="card"
+             onclick="location.href='matches.html'">
+            <h3>Match Management</h3>
+            <p>Manage tournament matches.</p>
+        </div>
+
+        <div class="card" id="securityCard"
+             onclick="location.href='security.html'"
+             style="display:none;">
+            <h3>System Security</h3>
+            <p>Secure enterprise operations.</p>
+        </div>
+
+        <!-- Super Admin Only -->
+
+        <div class="card" id="logsCard"
+             onclick="location.href='logs.html'"
+             style="display:none;">
+            <h3>Activity Logs</h3>
+            <p>View system activities, login history and user actions.</p>
+        </div>
+
+        <div class="card" id="backupCard"
+             onclick="location.href='backups.html'"
+             style="display:none;">
+            <h3>Backup & Restore</h3>
+            <p>Create backups, view backup history and restore data.</p>
+        </div>
+
+    </div>
+</div>
+
+<script>
+
+async function loadUser() {
+    try {
+        const response = await fetch("/api/auth/me", {
+            credentials: "include"
+        });
+
+        if (!response.ok) {
+            window.location.href = "login.html";
+            return;
+        }
+
+        const data = await response.json();
+        const user = data.user;
+
+        document.getElementById("userInfo").innerText =
+            "Logged in as: " + user.full_name +
+            " | Role: " + user.role.replace("_", " ");
+
+        // Super Admin permissions
+        if (user.role === "super_admin") {
+            document.getElementById("branchCard").style.display = "block";
+            document.getElementById("userCard").style.display = "block";
+            document.getElementById("securityCard").style.display = "block";
+            document.getElementById("logsCard").style.display = "block";
+            document.getElementById("backupCard").style.display = "block";
+        }
+
+        // Branch Admin permissions
+        else if (user.role === "branch_admin") {
+            document.getElementById("userCard").style.display = "block";
+        }
+
+    } catch (error) {
+        alert("Unable to load dashboard.");
+        console.error(error);
+    }
+}
+
+async function logout() {
+    try {
+        await fetch("/api/auth/logout", {
+            method: "POST",
+            credentials: "include"
+        });
+
+        window.location.href = "login.html";
+
+    } catch (error) {
+        alert("Logout failed.");
+    }
+}
+
+loadUser();
+
+</script>
+
+</body>
+</html>

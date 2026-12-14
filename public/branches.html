@@ -1,0 +1,332 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Branch Management | Free Fire Enterprise</title>
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            background: #0b0f19;
+            color: white;
+            padding: 25px;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: auto;
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 35px;
+            gap: 15px;
+        }
+
+        h1, h2 {
+            color: #ff8a00;
+        }
+
+        button {
+            background: #ff8a00;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 6px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .panel {
+            background: #151c2c;
+            border: 1px solid #29344a;
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 25px;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 15px;
+            margin-top: 20px;
+        }
+
+        input {
+            width: 100%;
+            padding: 13px;
+            background: #0b1220;
+            border: 1px solid #34415a;
+            color: white;
+            border-radius: 6px;
+        }
+
+        .add-btn {
+            margin-top: 18px;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+            margin-top: 20px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            min-width: 600px;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 15px;
+            border-bottom: 1px solid #29344a;
+        }
+
+        th {
+            color: #ff8a00;
+        }
+
+        .status {
+            color: #22c55e;
+            font-weight: bold;
+        }
+
+        #message {
+            margin-top: 15px;
+            font-size: 14px;
+        }
+
+        @media(max-width: 600px) {
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+
+            header {
+                align-items: flex-start;
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <header>
+        <div>
+            <h1>BRANCH MANAGEMENT</h1>
+            <p>Manage all enterprise branches</p>
+        </div>
+
+        <button onclick="location.href='/dashboard.html'">
+            BACK TO DASHBOARD
+        </button>
+    </header>
+
+    <section class="panel">
+
+        <h2>Add New Branch</h2>
+
+        <form id="branchForm">
+
+            <div class="form-grid">
+
+                <input
+                    type="text"
+                    id="branch_name"
+                    placeholder="Branch Name"
+                    required
+                >
+
+                <input
+                    type="text"
+                    id="branch_code"
+                    placeholder="Branch Code"
+                    required
+                >
+
+                <input
+                    type="text"
+                    id="city"
+                    placeholder="City"
+                    required
+                >
+
+                <input
+                    type="text"
+                    id="address"
+                    placeholder="Branch Address"
+                >
+
+            </div>
+
+            <button class="add-btn" type="submit">
+                + ADD BRANCH
+            </button>
+
+        </form>
+
+        <p id="message"></p>
+
+    </section>
+
+    <section class="panel">
+
+        <h2>All Branches</h2>
+
+        <div class="table-wrapper">
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Branch Name</th>
+                        <th>Branch Code</th>
+                        <th>City</th>
+                        <th>Address</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+
+                <tbody id="branchTable">
+                    <tr>
+                        <td colspan="6">Loading branches...</td>
+                    </tr>
+                </tbody>
+
+            </table>
+
+        </div>
+
+    </section>
+
+</div>
+
+<script>
+
+    async function loadBranches() {
+
+        const table = document.getElementById("branchTable");
+
+        try {
+
+            const response = await fetch("/api/branches");
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                if (response.status === 401 || response.status === 403) {
+                    window.location.href = "/login.html";
+                    return;
+                }
+
+                throw new Error(result.message || "Unable to load branches");
+            }
+
+            table.innerHTML = "";
+
+            result.branches.forEach(branch => {
+
+                const row = document.createElement("tr");
+
+                [
+                    branch.branch_id,
+                    branch.branch_name,
+                    branch.branch_code,
+                    branch.city,
+                    branch.address || "-",
+                    branch.status
+                ].forEach((value, index) => {
+
+                    const cell = document.createElement("td");
+                    cell.textContent = value;
+
+                    if (index === 5 && branch.status === "active") {
+                        cell.className = "status";
+                    }
+
+                    row.appendChild(cell);
+
+                });
+
+                table.appendChild(row);
+
+            });
+
+        } catch (error) {
+
+            table.innerHTML = `
+                <tr>
+                    <td colspan="6">Error: ${error.message}</td>
+                </tr>
+            `;
+
+        }
+    }
+
+
+    document.getElementById("branchForm").addEventListener("submit", async function(e) {
+
+        e.preventDefault();
+
+        const message = document.getElementById("message");
+
+        const branchData = {
+            branch_name: document.getElementById("branch_name").value.trim(),
+            branch_code: document.getElementById("branch_code").value.trim(),
+            city: document.getElementById("city").value.trim(),
+            address: document.getElementById("address").value.trim()
+        };
+
+        try {
+
+            const response = await fetch("/api/branches", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(branchData)
+            });
+
+            const result = await response.json();
+
+            if (result.success) {
+
+                message.style.color = "#22c55e";
+                message.textContent = "Branch added successfully!";
+
+                document.getElementById("branchForm").reset();
+
+                loadBranches();
+
+            } else {
+
+                message.style.color = "#ef4444";
+                message.textContent = result.message;
+
+            }
+
+        } catch (error) {
+
+            message.style.color = "#ef4444";
+            message.textContent = "Server connection failed!";
+
+        }
+
+    });
+
+    loadBranches();
+
+</script>
+
+</body>
+</html>

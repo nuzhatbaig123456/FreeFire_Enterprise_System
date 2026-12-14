@@ -1,0 +1,254 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tournament Management</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: Arial, sans-serif;
+        }
+
+        body {
+            margin: 0;
+            padding: 30px;
+            background: #10131c;
+            color: white;
+        }
+
+        h1 {
+            color: #ff7a00;
+        }
+
+        .container {
+            max-width: 1100px;
+            margin: auto;
+        }
+
+        .panel {
+            background: #1b2232;
+            padding: 25px;
+            border-radius: 12px;
+            margin-top: 25px;
+            border: 1px solid #30394d;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 12px;
+            margin: 9px 0 17px;
+            border: 1px solid #39445a;
+            border-radius: 6px;
+            background: #101827;
+            color: white;
+        }
+
+        label {
+            color: #d6d9e0;
+        }
+
+        button {
+            background: #ff7a00;
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background: #e56800;
+        }
+
+        .back {
+            background: #39445a;
+            margin-bottom: 15px;
+        }
+
+        .tournament {
+            background: #252e40;
+            padding: 18px;
+            margin-top: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #ff7a00;
+        }
+
+        .tournament p {
+            color: #c5ccda;
+            line-height: 1.6;
+        }
+
+        #message {
+            margin-top: 15px;
+            color: #39d98a;
+        }
+
+        @media(max-width: 600px) {
+            body {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <button class="back" onclick="location.href='dashboard.html'">
+        Back to Dashboard
+    </button>
+
+    <h1>Tournament Management</h1>
+    <p>Manage gaming tournaments for your branch.</p>
+
+    <div class="panel" id="addPanel">
+        <h2>Add New Tournament</h2>
+
+        <form id="tournamentForm">
+
+            <label>Tournament Name</label>
+            <input type="text" id="tournament_name" required>
+
+            <label>Start Date</label>
+            <input type="date" id="start_date" required>
+
+            <label>End Date</label>
+            <input type="date" id="end_date" required>
+
+            <label>Entry Fee</label>
+            <input type="number" id="entry_fee" min="0" value="0" required>
+
+            <label>Prize Pool</label>
+            <input type="number" id="prize_pool" min="0" value="0" required>
+
+            <button type="submit">Add Tournament</button>
+
+        </form>
+
+        <p id="message"></p>
+    </div>
+
+    <div class="panel">
+        <h2>All Tournaments</h2>
+        <div id="tournamentList">Loading tournaments...</div>
+    </div>
+
+</div>
+
+<script>
+
+let currentUser = null;
+
+async function initializePage() {
+    try {
+        const response = await fetch("/api/auth/me");
+
+        if (!response.ok) {
+            location.href = "login.html";
+            return;
+        }
+
+        const data = await response.json();
+        currentUser = data.user;
+
+        if (!["super_admin", "branch_admin"].includes(currentUser.role)) {
+            document.getElementById("addPanel").style.display = "none";
+        }
+
+        loadTournaments();
+
+    } catch (error) {
+        document.getElementById("tournamentList").innerText =
+            "Unable to load page.";
+    }
+}
+
+async function loadTournaments() {
+    try {
+        const response = await fetch("/api/tournaments");
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            document.getElementById("tournamentList").innerText =
+                data.message || "Failed to load tournaments.";
+            return;
+        }
+
+        const list = document.getElementById("tournamentList");
+        list.innerHTML = "";
+
+        if (data.tournaments.length === 0) {
+            list.innerText = "No tournaments found.";
+            return;
+        }
+
+        data.tournaments.forEach(t => {
+            const card = document.createElement("div");
+            card.className = "tournament";
+
+            const heading = document.createElement("h3");
+            heading.textContent = t.tournament_name;
+
+            const details = document.createElement("p");
+            details.textContent =
+                "Game: " + t.game_name +
+                " | Start: " + t.start_date +
+                " | End: " + t.end_date +
+                " | Entry Fee: " + t.entry_fee +
+                " | Prize Pool: " + t.prize_pool +
+                " | Status: " + t.status;
+
+            card.appendChild(heading);
+            card.appendChild(details);
+            list.appendChild(card);
+        });
+
+    } catch (error) {
+        document.getElementById("tournamentList").innerText =
+            "Unable to connect to server.";
+    }
+}
+
+document.getElementById("tournamentForm").addEventListener("submit",
+    async function(event) {
+        event.preventDefault();
+
+        const tournament = {
+            tournament_name: document.getElementById("tournament_name").value,
+            start_date: document.getElementById("start_date").value,
+            end_date: document.getElementById("end_date").value,
+            entry_fee: document.getElementById("entry_fee").value,
+            prize_pool: document.getElementById("prize_pool").value
+        };
+
+        const response = await fetch("/api/tournaments", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify(tournament)
+        });
+
+        const data = await response.json();
+
+        document.getElementById("message").textContent = data.message;
+
+        if (response.ok && data.success) {
+            document.getElementById("tournamentForm").reset();
+            loadTournaments();
+        }
+    }
+);
+
+initializePage();
+
+</script>
+
+</body>
+</html>
